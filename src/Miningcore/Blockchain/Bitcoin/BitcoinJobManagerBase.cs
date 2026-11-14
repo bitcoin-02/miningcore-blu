@@ -458,17 +458,15 @@ public abstract class BitcoinJobManagerBase<TJob> : JobManagerBase<TJob>
         var addressInfoResponse = responses[4].Error == null ? responses[4].Response.ToObject<AddressInfo>() : null;
 
         // chain detection
-        if(!hasLegacyDaemon)
-            network = Network.GetNetwork(blockchainInfoResponse.Chain.ToLower());
-        else
-            network = daemonInfoResponse.Testnet ? Network.TestNet : Network.Main;
+        var chain = !hasLegacyDaemon
+            ? blockchainInfoResponse.Chain
+            : daemonInfoResponse.Testnet ? "test-blu" : "main-blu";
+
+        network = ResolveBitcoinBluNetwork(chain);
 
         logger.Info(() => $"🎾 Network: {network}");
         logger.Info(() => $"🎾 Legacy daemon: {hasLegacyDaemon}");
-        logger.Info(() => $"🎾 Chain: {blockchainInfoResponse.Chain.ToLower()}");
-
-        network = NBitcoin.Altcoins.BitcoinBlu.Instance.Mainnet;
-        logger.Info(() => $"🎾 Network: {network}");
+        logger.Info(() => $"🎾 Chain: {chain.ToLowerInvariant()}");
         logger.Info(() => $"🎾 Network Name: {network.Name}");
 
 
@@ -530,6 +528,32 @@ public abstract class BitcoinJobManagerBase<TJob> : JobManagerBase<TJob>
         SetupJobUpdates(ct);
     }
 
+    static Network ResolveBitcoinBluNetwork(string chain)
+    {
+        switch(chain?.ToLowerInvariant())
+        {
+            case "test-blu":
+            case "blu-test":
+            case "blu-testnet":
+            case "bitcoinblu-test":
+            case "bitcoinblu-testnet":
+            case "test":
+            case "testnet":
+            case "testnet3":
+                return NBitcoin.Altcoins.BitcoinBlu.Instance.Testnet;
+
+            case "regtest":
+            case "blu-reg":
+            case "blu-regtest":
+            case "bitcoinblu-reg":
+            case "bitcoinblu-regtest":
+                return NBitcoin.Altcoins.BitcoinBlu.Instance.Regtest;
+
+            default:
+                return NBitcoin.Altcoins.BitcoinBlu.Instance.Mainnet;
+        }
+    }
+
     protected virtual IDestination AddressToDestination(string address, BitcoinAddressType? addressType)
     {
         if(!addressType.HasValue)
@@ -539,11 +563,6 @@ public abstract class BitcoinJobManagerBase<TJob> : JobManagerBase<TJob>
         logger.Info(() => $"Validating address {address}");
 
         logger.Info(() => $"AddressType: {addressType.Value}, Address: {poolConfig.Address}, Network: {network}");
-
-        network = NBitcoin.Altcoins.BitcoinBlu.Instance.Mainnet;
-        logger.Info(() => $"🎾 Network: {network}");
-        logger.Info(() => $"🎾 Network Name: {network.Name}");
-
 
         switch(addressType.Value)
         {

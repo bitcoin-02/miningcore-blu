@@ -518,6 +518,35 @@
         "explorerTxLink": "https://openchains.info/coin/browncoin/tx/{0}",
         "explorerAccountLink": "https://openchains.info/coin/browncoin/address/{0}"
     },
+    "butcoin-blu-testnet": {
+        "name": "Butcoin-Blu TEST-NET v3",
+        "canonicalName": "Butcoin-Blu",
+        "symbol": "BBLU",
+        "family": "bitcoin",
+        "website": "https://www.bitcoin-blu.org/",
+        "market": "",
+        "twitter": "",
+        "telegram": "",
+        "discord": "",
+        "coinbaseHasher": {
+            "hash": "sha256d"
+        },
+        "headerHasher": {
+            "hash": "sha256d"
+        },
+        "blockHasher": {
+            "hash": "reverse",
+            "args": [
+                {
+                    "hash": "sha256d"
+                }
+            ]
+        },
+        "coinbaseIgnoreAuxFlags": true,
+        "explorerBlockLink": "https://www.bitcoin-blu.org/",
+        "explorerTxLink": "https://www.bitcoin-blu.org/",
+        "explorerAccountLink": "https://www.bitcoin-blu.org/"
+    },
     "butkoin-sha256": {
         "name": "ButKoin Sha256",
         "canonicalName": "ButKoin",
