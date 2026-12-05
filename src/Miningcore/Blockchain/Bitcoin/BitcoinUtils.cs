@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using NBitcoin;
 using NBitcoin.DataEncoders;
 
@@ -27,12 +26,35 @@ public static class BitcoinUtils
 
     public static IDestination BechSegwitAddressToDestination(string address, Network expectedNetwork)
     {
-        var encoder = expectedNetwork.GetBech32Encoder(Bech32Type.WITNESS_PUBKEY_ADDRESS, true);
-        var decoded = encoder.Decode(address, out var witVersion);
-        var result = new WitKeyId(decoded);
+        var encoder = expectedNetwork.GetBech32Encoder(Bech32Type.WITNESS_PUBKEY_ADDRESS, false);
+        byte[] decoded = null;
 
-        Debug.Assert(result.GetAddress(expectedNetwork).ToString() == address);
-        return result;
+        if(encoder != null)
+        {
+            try
+            {
+                decoded = encoder.Decode(address, out _);
+            }
+            catch(FormatException)
+            {
+                decoded = null;
+            }
+        }
+
+        // The loaded network definition can carry a different bech32 prefix than the
+        // pool address. The prefix is part of the address, so decode with that.
+        if(decoded == null)
+        {
+            var separator = address.LastIndexOf('1');
+
+            if(separator < 1)
+                throw new FormatException("The Bech32 string is missing separator '1'");
+
+            encoder = Encoders.Bech32(address.Substring(0, separator));
+            decoded = encoder.Decode(address, out _);
+        }
+
+        return new WitKeyId(decoded);
     }
 
     public static IDestination BCashAddressToDestination(string address, Network expectedNetwork)

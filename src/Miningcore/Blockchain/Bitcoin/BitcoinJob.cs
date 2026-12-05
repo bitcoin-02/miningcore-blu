@@ -332,23 +332,38 @@ public class BitcoinJob
         // check if the share meets the much harder block difficulty (block candidate)
         var isBlockCandidate = headerValue <= blockTargetValue;
 
+        Span<byte> shareHash = stackalloc byte[32];
+        blockHasher.Digest(headerBytes, shareHash, nTime);
+        var shareHashHex = shareHash.ToHexString();
+
         // test if share meets at least workers current difficulty
         if(!isBlockCandidate && ratio < 0.99)
         {
+            var matchedPrevious = false;
+
             // check if share matched the previous difficulty from before a vardiff retarget
             if(context.VarDiff?.LastUpdate != null && context.PreviousDifficulty.HasValue)
             {
-                ratio = shareDiff / context.PreviousDifficulty.Value;
+                var previousRatio = shareDiff / context.PreviousDifficulty.Value;
 
-                if(ratio < 0.99)
-                    throw new StratumException(StratumError.LowDifficultyShare, $"low difficulty share ({shareDiff})");
-
-                // use previous difficulty
-                stratumDifficulty = context.PreviousDifficulty.Value;
+                if(previousRatio >= 0.99)
+                {
+                    matchedPrevious = true;
+                    stratumDifficulty = context.PreviousDifficulty.Value;
+                }
             }
 
-            else
-                throw new StratumException(StratumError.LowDifficultyShare, $"low difficulty share ({shareDiff})");
+            if(!matchedPrevious)
+            {
+                throw new LowDifficultyShareException(new Share
+                {
+                    BlockHeight = BlockTemplate.Height,
+                    NetworkDifficulty = Difficulty,
+                    Difficulty = shareDiff / shareMultiplier,
+                    ShareHash = shareHashHex,
+                    IsPayable = false,
+                }, $"low difficulty share ({shareDiff})");
+            }
         }
 
         var result = new Share
@@ -356,15 +371,13 @@ public class BitcoinJob
             BlockHeight = BlockTemplate.Height,
             NetworkDifficulty = Difficulty,
             Difficulty = stratumDifficulty / shareMultiplier,
+            ShareHash = shareHashHex,
         };
 
         if(isBlockCandidate)
         {
             result.IsBlockCandidate = true;
-
-            Span<byte> blockHash = stackalloc byte[32];
-            blockHasher.Digest(headerBytes, blockHash, nTime);
-            result.BlockHash = blockHash.ToHexString();
+            result.BlockHash = shareHashHex;
 
             var blockBytes = SerializeBlock(headerBytes, coinbase);
             var blockHex = blockBytes.ToHexString();
@@ -702,4 +715,14 @@ public class BitcoinJob
     }
 
     #endregion // API-Surface
+}
+
+public class LowDifficultyShareException : StratumException
+{
+    public LowDifficultyShareException(Share share, string message) : base(StratumError.LowDifficultyShare, message)
+    {
+        Share = share;
+    }
+
+    public Share Share { get; }
 }

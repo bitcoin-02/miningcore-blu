@@ -72,6 +72,19 @@ public class Share
     public string BlockHash { get; set; }
 
     /// <summary>
+    /// Header hash of this share, including shares that did not meet network difficulty.
+    /// </summary>
+    [ProtoMember(17)]
+    public string ShareHash { get; set; }
+
+    /// <summary>
+    /// False for a share the pool rejected as below share difficulty. Those rows are kept
+    /// for the race and excluded from payouts and hashrate.
+    /// </summary>
+    [ProtoMember(18)]
+    public bool IsPayable { get; set; } = true;
+
+    /// <summary>
     /// Block hash
     /// </summary>
     [ProtoMember(16)]

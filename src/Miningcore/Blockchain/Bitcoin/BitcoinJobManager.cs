@@ -238,16 +238,21 @@ public class BitcoinJobManager : BitcoinJobManagerBase<BitcoinJob>
             throw new StratumException(StratumError.JobNotFound, "job not found");
 
         // validate & process
-        var (share, blockHex) = job.ProcessShare(worker, extraNonce2, nTime, nonce, versionBits);
+        Share share;
+        string blockHex;
+
+        try
+        {
+            (share, blockHex) = job.ProcessShare(worker, extraNonce2, nTime, nonce, versionBits);
+        }
+        catch(LowDifficultyShareException ex)
+        {
+            EnrichShare(ex.Share, worker, context);
+            throw;
+        }
 
         // enrich share with common data
-        share.PoolId = poolConfig.Id;
-        share.IpAddress = worker.RemoteEndpoint.Address.ToString();
-        share.Miner = context.Miner;
-        share.Worker = context.Worker;
-        share.UserAgent = context.UserAgent;
-        share.Source = clusterConfig.ClusterName;
-        share.Created = clock.Now;
+        EnrichShare(share, worker, context);
 
         // if block candidate, submit & check if accepted by network
         if(share.IsBlockCandidate)
@@ -278,6 +283,17 @@ public class BitcoinJobManager : BitcoinJobManagerBase<BitcoinJob>
         }
 
         return share;
+    }
+
+    private void EnrichShare(Share share, StratumConnection worker, BitcoinWorkerContext context)
+    {
+        share.PoolId = poolConfig.Id;
+        share.IpAddress = worker.RemoteEndpoint.Address.ToString();
+        share.Miner = context.Miner;
+        share.Worker = context.Worker;
+        share.UserAgent = context.UserAgent;
+        share.Source = clusterConfig.ClusterName;
+        share.Created = clock.Now;
     }
 
     public double ShareMultiplier => coin.ShareMultiplier;

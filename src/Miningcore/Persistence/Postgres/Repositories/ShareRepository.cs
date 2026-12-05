@@ -26,7 +26,7 @@ public class ShareRepository : IShareRepository
         var pgCon = (NpgsqlConnection) con;
 
         const string query = @"COPY shares (poolid, blockheight, difficulty,
-            networkdifficulty, miner, worker, useragent, ipaddress, source, created) FROM STDIN (FORMAT BINARY)";
+            networkdifficulty, miner, worker, useragent, ipaddress, source, created, hash, payable) FROM STDIN (FORMAT BINARY)";
 
         await using(var writer = await pgCon.BeginBinaryImportAsync(query, ct))
         {
@@ -44,6 +44,8 @@ public class ShareRepository : IShareRepository
                 await writer.WriteAsync(share.IpAddress, ct);
                 await writer.WriteAsync(share.Source, ct);
                 await writer.WriteAsync(share.Created, NpgsqlDbType.TimestampTz, ct);
+                await writer.WriteAsync(share.Hash, ct);
+                await writer.WriteAsync(share.Payable, ct);
             }
 
             await writer.CompleteAsync(ct);
@@ -53,7 +55,7 @@ public class ShareRepository : IShareRepository
     public async Task<Share[]> ReadSharesBeforeAsync(IDbConnection con, string poolId, DateTime before,
         bool inclusive, int pageSize, CancellationToken ct)
     {
-        var query = @$"SELECT * FROM shares WHERE poolid = @poolId AND created {(inclusive ? " <= " : " < ")} @before
+        var query = @$"SELECT * FROM shares WHERE poolid = @poolId AND payable AND created {(inclusive ? " <= " : " < ")} @before
             ORDER BY created DESC FETCH NEXT @pageSize ROWS ONLY";
 
         return (await con.QueryAsync<Entities.Share>(new CommandDefinition(query, new { poolId, before, pageSize }, cancellationToken: ct)))
@@ -63,21 +65,21 @@ public class ShareRepository : IShareRepository
 
     public Task<long> CountSharesBeforeAsync(IDbConnection con, IDbTransaction tx, string poolId, DateTime before, CancellationToken ct)
     {
-        const string query = "SELECT count(*) FROM shares WHERE poolid = @poolId AND created < @before";
+        const string query = "SELECT count(*) FROM shares WHERE poolid = @poolId AND payable AND created < @before";
 
         return con.QuerySingleAsync<long>(new CommandDefinition(query, new { poolId, before }, tx, cancellationToken: ct));
     }
 
     public Task<long> CountSharesByMinerAsync(IDbConnection con, IDbTransaction tx, string poolId, string miner, CancellationToken ct)
     {
-        const string query = "SELECT count(*) FROM shares WHERE poolid = @poolId AND miner = @miner";
+        const string query = "SELECT count(*) FROM shares WHERE poolid = @poolId AND payable AND miner = @miner";
 
         return con.QuerySingleAsync<long>(new CommandDefinition(query, new { poolId, miner}, tx, cancellationToken: ct));
     }
 
     public Task<double?> GetEffortBetweenCreatedAsync(IDbConnection con, string poolId, double shareConst, DateTime start, DateTime end)
     {
-        const string query = "SELECT SUM((difficulty * @shareConst) / networkdifficulty) FROM shares WHERE poolid = @poolId AND created > @start AND created < @end";
+        const string query = "SELECT SUM((difficulty * @shareConst) / networkdifficulty) FROM shares WHERE poolid = @poolId AND payable AND created > @start AND created < @end";
 
         return con.QuerySingleAsync<double?>(query, new { poolId, shareConst, start, end });
     }
@@ -98,14 +100,14 @@ public class ShareRepository : IShareRepository
 
     public Task<double?> GetAccumulatedShareDifficultyBetweenAsync(IDbConnection con, string poolId, DateTime start, DateTime end, CancellationToken ct)
     {
-        const string query = "SELECT SUM(difficulty) FROM shares WHERE poolid = @poolId AND created > @start AND created < @end";
+        const string query = "SELECT SUM(difficulty) FROM shares WHERE poolid = @poolId AND payable AND created > @start AND created < @end";
 
         return con.QuerySingleAsync<double?>(new CommandDefinition(query, new { poolId, start, end }, cancellationToken: ct));
     }
 
     public Task<double?> GetEffectiveAccumulatedShareDifficultyBetweenAsync(IDbConnection con, string poolId, DateTime start, DateTime end, CancellationToken ct)
     {
-        const string query = "SELECT SUM(difficulty / networkdifficulty) FROM shares WHERE poolid = @poolId AND created > @start AND created < @end";
+        const string query = "SELECT SUM(difficulty / networkdifficulty) FROM shares WHERE poolid = @poolId AND payable AND created > @start AND created < @end";
 
         return con.QuerySingleAsync<double?>(new CommandDefinition(query, new { poolId, start, end }, cancellationToken: ct));
     }
@@ -113,7 +115,7 @@ public class ShareRepository : IShareRepository
     public async Task<MinerWorkerHashes[]> GetHashAccumulationBetweenAsync(IDbConnection con, string poolId, DateTime start, DateTime end, CancellationToken ct)
     {
         const string query = @"SELECT SUM(difficulty), COUNT(difficulty), MIN(created) AS firstshare, MAX(created) AS lastshare, miner, worker FROM shares
-            WHERE poolid = @poolId AND created >= @start AND created <= @end
+            WHERE poolid = @poolId AND payable AND created >= @start AND created <= @end
             GROUP BY miner, worker";
 
         return (await con.QueryAsync<MinerWorkerHashes>(new CommandDefinition(query, new { poolId, start, end }, cancellationToken: ct)))
@@ -124,11 +126,11 @@ public class ShareRepository : IShareRepository
         IDbConnection con, string poolId, DateTime start, DateTime end, bool byVersion, CancellationToken ct)
     {
         const string query = @"SELECT SUM(difficulty) AS value, REGEXP_REPLACE(useragent, '/.+', '') AS key FROM shares
-                WHERE poolid = @poolId AND created > @start AND created < @end
+                WHERE poolid = @poolId AND payable AND created > @start AND created < @end
                 GROUP BY key ORDER BY value DESC";
 
         const string queryByVersion = @"SELECT SUM(difficulty) AS value, useragent AS key FROM shares
-            WHERE poolid = @poolId AND created > @start AND created < @end
+            WHERE poolid = @poolId AND payable AND created > @start AND created < @end
             GROUP BY key ORDER BY value DESC";
 
         return (await con.QueryAsync<KeyValuePair<string, double>>(new CommandDefinition(!byVersion ? query : queryByVersion, new { poolId, start, end }, cancellationToken: ct)))

@@ -202,6 +202,18 @@ public class BitcoinPool : PoolBase
             await UpdateVarDiffAsync(connection, false, ct);
         }
 
+        catch(LowDifficultyShareException ex)
+        {
+            messageBus.SendMessage(new StratumShare(connection, ex.Share));
+
+            PublishTelemetry(TelemetryCategory.Share, clock.Now - tsRequest.Timestamp.UtcDateTime, false);
+            context.Stats.InvalidShares++;
+            logger.Info(() => $"[{connection.ConnectionId}] Share rejected: {ex.Message} [{context.UserAgent}]");
+            ConsiderBan(connection, context, poolConfig.Banning);
+
+            throw;
+        }
+
         catch(StratumException ex)
         {
             // telemetry

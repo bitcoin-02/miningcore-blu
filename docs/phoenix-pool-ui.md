@@ -11,5 +11,5 @@ Decisions recorded there:
 - The Elixir app lives in nerdminerrace, not in this repository.
 - It runs on the same pool machine as Miningcore.
 - The first release adds a getting-started page.
-- The current Web UI stays on another host port while the new site serves port 80.
+- The Miningcore web UI is stopped. Phoenix is the only public website, on port 80.
 - The open block keeps the 10 highest-difficulty shares. A closed block keeps its single best share. Share pages show a name as its first 5 and last 3 characters, and show the miner software in full.

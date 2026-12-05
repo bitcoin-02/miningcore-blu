@@ -11,7 +11,9 @@ CREATE TABLE shares
 	useragent TEXT NULL,
 	ipaddress TEXT NOT NULL,
     source TEXT NULL,
-	created TIMESTAMPTZ NOT NULL
+	created TIMESTAMPTZ NOT NULL,
+	hash TEXT NULL,
+	payable BOOLEAN NOT NULL DEFAULT true
 );
 
 CREATE INDEX IDX_SHARES_POOL_MINER on shares(poolid, miner);

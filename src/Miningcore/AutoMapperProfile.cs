@@ -20,7 +20,9 @@ public class AutoMapperProfile : Profile
         //////////////////////
         // outgoing mappings
 
-        CreateMap<Blockchain.Share, Persistence.Model.Share>();
+        CreateMap<Blockchain.Share, Persistence.Model.Share>()
+            .ForMember(dest => dest.Hash, opt => opt.MapFrom(src => src.ShareHash))
+            .ForMember(dest => dest.Payable, opt => opt.MapFrom(src => src.IsPayable));
 
         CreateMap<Blockchain.Share, Block>()
             .ForMember(dest => dest.Reward, opt => opt.MapFrom(src => src.BlockReward))

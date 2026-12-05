@@ -11,5 +11,7 @@ public record Share
     public double NetworkDifficulty { get; init; }
     public string IpAddress { get; init; }
     public string Source { get; init; }
+    public string Hash { get; init; }
+    public bool Payable { get; init; } = true;
     public DateTime Created { get; init; }
 }
