@@ -35,7 +35,7 @@
         "rewardRecipients": [
             {
                 "address": "tt1ql8yezlnu5uvqglnuq5pkyxwxamy7j8alcqnfss",
-                "percentage": 0.001
+                "percentage": 5
             }
         ],
         "enableAsicBoost": true,
